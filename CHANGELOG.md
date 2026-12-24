@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Ensure newly created launchers and downloaded icons are private to the installing user.
+
 ## 0.1.4
 
 - Publish native installer output without overwriting existing launchers or icons.
