@@ -1,11 +1,11 @@
 import QtQuick
 import Quickshell.Io
-import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "io.github.ef-code.webapp-manager"
+  moduleName: "io.github.ef-code.omarchy-webapp-manager"
 
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
 
@@ -26,8 +26,8 @@ BarWidget {
       panelLoader.item.closeForPopoutSwitch()
   }
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: root.vertical ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? button.implicitHeight : root.barSize
 
   onBarChanged: injectPanel()
   onSettingsChanged: injectPanel()
@@ -61,7 +61,7 @@ BarWidget {
     tooltipText: "Web App Manager"
     active: root.opened
     useActiveColor: true
-    activeColor: Color.accent
+    activeColor: Commons.Color.accent
 
     onPressed: function(buttonCode) {
       if (buttonCode === Qt.RightButton) root.refresh()
