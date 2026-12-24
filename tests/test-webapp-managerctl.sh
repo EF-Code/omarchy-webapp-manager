@@ -26,9 +26,12 @@ set -Eeuo pipefail
 printf '%s\0' "$3" "$4" "$5" > "$WEBAPP_TEST_INSTALL_LOG"
 mkdir -p "$HOME/.local/share/applications"
 printf '[Desktop Entry]\nName=%s\nExec=omarchy-launch-webapp "%s"\nIcon=example\n' "$3" "$4" > "$HOME/.local/share/applications/$3.desktop"
+# Simulate a native installer that returns broad permissions by default.
+chmod 0777 -- "$HOME/.local/share/applications/$3.desktop"
 if [[ "$5" == "generated" ]]; then
   mkdir -p "$HOME/.local/share/icons/hicolor/256x256/apps"
   printf 'new icon fixture\n' > "$HOME/.local/share/icons/hicolor/256x256/apps/example.png"
+  chmod 0666 -- "$HOME/.local/share/icons/hicolor/256x256/apps/example.png"
 fi
 printf 'installed\n'
 EOF
@@ -257,6 +260,16 @@ icon_output="$(WEBAPP_TEST_INSTALL_LOG="$install_log" PATH="$mock_bin:$PATH" XDG
 [[ "$icon_exit" == 2 && ! -e "$applications/Icon collision.desktop" ]] || fail "icon collision"
 printf '%s\n' "$icon_output" | jq -e '.error.code == "icon-exists"' >/dev/null || fail "icon collision response"
 cmp -s -- "$data_home/icons/hicolor/256x256/apps/example.png" "$tmp_dir/icon-before" || fail "existing icon changed"
+# Both default and unusually permissive caller umasks should produce private
+# new directories, launchers and icons. Nothing preexisting is chmod'ed.
+for mask in 077 022 000; do
+  private_data="$tmp_dir/mode-$mask"
+  (umask "$mask"; WEBAPP_TEST_INSTALL_LOG="$install_log" PATH="$mock_bin:$PATH" XDG_DATA_HOME="$private_data" "$helper" install --name "Permissions $mask" --url "https://example.com" --icon generated) | jq -e '.ok == true' >/dev/null || fail "permission fixture install"
+  for created in "$private_data" "$private_data/applications" "$private_data/applications/Permissions $mask.desktop" "$private_data/icons/hicolor/256x256/apps" "$private_data/icons/hicolor/256x256/apps/example.png"; do
+    [[ -O "$created" ]] || fail "created file ownership"
+    (( (8#$(stat -c %a -- "$created") & 0077) == 0 )) || fail "created file permissions"
+  done
+done
 cat > "$tmp_dir/quoted.desktop" <<'EOF'
 [Desktop Entry]
 Name=Quoted

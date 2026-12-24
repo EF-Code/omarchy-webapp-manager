@@ -80,6 +80,10 @@ install_new_app() (
   local name="$1" url="$2" icon="$3" target="$DESKTOP_DIR/$1.desktop"
   local stage output install_status staged_file response staged_icons icon_dir
   local source destination icon_added=false
+  # Preserve stricter caller restrictions; keep newly created user data private.
+  local caller_mask
+  caller_mask="$(umask)"
+  umask "$(printf '%03o' "$((8#$caller_mask | 0077))")"
 
   if [[ -e "$target" || -L "$target" ]]; then
     json_error "launcher-exists" "A launcher with this name already exists. Choose a different name."
@@ -102,6 +106,10 @@ install_new_app() (
     json_error "install-failed" "The native installer did not produce a regular user launcher."
     exit 1
   fi
+  chmod go-rwx -- "$staged_file" || {
+    json_error "install-failed" "Could not secure staged launcher permissions."
+    exit 1
+  }
   response="$(safe_desktop_launch "$staged_file")" || {
     json_error "install-failed" "The native launcher did not match the supported format."
     exit 1
@@ -124,6 +132,10 @@ install_new_app() (
       json_error "install-failed" "Unexpected native icon output."
       exit 1
     fi
+    chmod go-rwx -- "$source" || {
+      json_error "install-failed" "Could not secure staged icon permissions."
+      exit 1
+    }
     mkdir -p -- "$icon_dir" || { json_error "install-failed" "Could not prepare the user icon directory."; exit 1; }
     destination="$icon_dir/${source##*/}"
     if [[ -e "$destination" || -L "$destination" ]]; then
