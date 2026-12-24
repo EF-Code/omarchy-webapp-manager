@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Publish native installer output without overwriting existing launchers or icons.
+- Accept the native installer’s quoted single URL argument and preserve percent encoding.
+
 ## 0.1.3
 
 - Qualify Omarchy singleton references for Qt 6.12 and support bar orientation explicitly.

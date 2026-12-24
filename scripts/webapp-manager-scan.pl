@@ -174,15 +174,35 @@ sub read_desktop_entry {
   return ($values, undef);
 }
 
+# Decode the string-value layer, then the native single quoted argument.
+# The parser never executes the input, performs substitution or accepts extra arguments.
+sub native_quoted_url {
+  my ($value) = @_;
+  return undef unless $value =~ /\Aomarchy-launch-webapp "/;
+  my %desktop = ('\\' => '\\', s => ' ', n => "\n", r => "\r", t => "\t");
+  my $decoded = "";
+  while (length $value) {
+    if ($value =~ s/\A\\([\\snrt])//) { $decoded .= $desktop{$1}; }
+    elsif ($value =~ s/\A([^\\]+)//s) { $decoded .= $1; }
+    else { return undef; }
+  }
+  return undef unless $decoded =~ /\Aomarchy-launch-webapp "((?:[^"\\%\x00-\x1f\x7f]|\\["`\$\\]|%%)*)"\z/;
+  my $url = $1;
+  $url =~ s/\\(["`\$\\])|%%/defined($1) ? $1 : "%"/ge;
+  return $url if $url =~ /\A(?i:https?):\/\/[^\s"'\x00-\x1f\x7f]+\z/;
+  return undef;
+}
+
 sub parse_launch {
   my ($exec_line) = @_;
   return undef unless defined $exec_line;
 
+  my $quoted = native_quoted_url($exec_line);
+  if (defined $quoted) {
+    return { kind => "webapp", url => $quoted };
+  }
   if ($exec_line =~ /\Aomarchy-launch-webapp ((?i:https?):\/\/[^\s"']+)\z/) {
-    return {
-      kind => "webapp",
-      url  => $1,
-    };
+    return { kind => "webapp", url => $1 };
   }
 
   if ($exec_line =~ /\Aomarchy-webapp-handler-([A-Za-z0-9][A-Za-z0-9._-]{0,63}) %u\z/) {
