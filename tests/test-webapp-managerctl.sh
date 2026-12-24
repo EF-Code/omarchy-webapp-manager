@@ -87,12 +87,23 @@ Exec=omarchy-webapp-handler-hey %u
 Icon=hey
 EOF
 
-handler_output="$("$scanner" --read-launch "$applications/handler.desktop")"
-printf '%s\n' "$handler_output" | jq -e '
-  .ok == true
-  and .launch.kind == "handler"
-  and .launch.handler == "hey"
-' >/dev/null || fail "strict protocol-handler parsing"
+# On an Omarchy host the real trusted handler is exercised without spawning it.
+# A portable test host instead verifies rejection; never fabricate /usr/bin files.
+handler_count=0
+handler_path=/usr/bin/omarchy-webapp-handler-hey
+if [[ -f "$handler_path" && -x "$handler_path" && ! -L "$handler_path" && "$(stat -c %u -- "$handler_path")" == 0 ]]; then
+  handler_output="$("$scanner" --read-launch "$applications/handler.desktop")"
+  printf '%s\n' "$handler_output" | jq -e '.ok == true and .launch.kind == "handler" and .launch.handler == "hey"' >/dev/null \
+    || fail "strict protocol-handler parsing"
+  handler_count=1
+else
+  handler_exit=0
+  handler_output="$("$scanner" --read-launch "$applications/handler.desktop")" || handler_exit=$?
+  [[ "$handler_exit" -eq 2 ]] || fail "unavailable handler should not be accepted"
+  printf '%s\n' "$handler_output" | jq -e '.ok == false' >/dev/null || fail "unavailable handler rejection response"
+  printf '%s\n' 'SKIP: positive protocol-handler case (trusted Omarchy handler absent)'
+fi
+expected_count=$((3 + handler_count))
 
 cat > "$applications/unicode.desktop" <<'EOF'
 [Desktop Entry]
@@ -117,9 +128,9 @@ Icon=symlink-icon
 EOF
 
 scan_output="$(scan)"
-printf '%s\n' "$scan_output" | jq -e '
+printf '%s\n' "$scan_output" | jq -e --argjson expected "$expected_count" '
   .ok == true
-  and (.apps | length == 4)
+  and (.apps | length == $expected)
   and ([.apps[] | select(.desktopId == "symlink-icon")][0].iconPath == "")
   and ([.apps[] | select(.desktopId == "symlink-icon")][0].iconState == "unknown")
 ' >/dev/null || fail "symlink icon was not excluded safely"
@@ -139,9 +150,9 @@ Icon=fake
 EOF
 
 scan_output="$(scan)"
-printf '%s\n' "$scan_output" | jq -e '
+printf '%s\n' "$scan_output" | jq -e --argjson expected "$expected_count" '
   .ok == true
-  and (.apps | length == 4)
+  and (.apps | length == $expected)
   and ([.apps[].desktopId] | index("crafted") == null)
   and ([.apps[].desktopId] | index("fake-handler") == null)
 ' >/dev/null || fail "arbitrary Exec command was not excluded"
@@ -169,7 +180,7 @@ ln -s example.desktop "$applications/symlink.desktop"
 mkfifo "$applications/fifo.desktop"
 
 scan_output="$(timeout 2s env XDG_DATA_HOME="$data_home" "$helper" scan)" || fail "FIFO scan returned a failure or blocked"
-printf '%s\n' "$scan_output" | jq -e '.ok == true and (.apps | length == 4)' >/dev/null \
+printf '%s\n' "$scan_output" | jq -e --argjson expected "$expected_count" '.ok == true and (.apps | length == $expected)' >/dev/null \
   || fail "symlink/FIFO entries were not excluded"
 
 {
@@ -203,7 +214,7 @@ printf '%s\n' "$scan_output" | jq -e '.ok == true and (.apps | length == 4)' >/d
 } > "$applications/oversized-mime.desktop"
 
 scan_output="$(scan)" || fail "bounded scan after oversized fixtures"
-printf '%s\n' "$scan_output" | jq -e '.ok == true and (.apps | length == 4)' >/dev/null \
+printf '%s\n' "$scan_output" | jq -e --argjson expected "$expected_count" '.ok == true and (.apps | length == $expected)' >/dev/null \
   || fail "oversized file or field was not rejected"
 
 set +e

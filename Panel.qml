@@ -2,19 +2,19 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "WebAppModel.js" as Model
 
 Panel {
   id: root
-  moduleName: "io.github.ef-code.webapp-manager"
+  moduleName: "io.github.ef-code.omarchy-webapp-manager"
   manageIpc: false
 
   property var anchorItem: null
   property var hostWidget: null
-  property color foreground: bar ? bar.barForeground : Color.foreground
-  property color background: Color.menu.background
+  property color foreground: bar ? bar.barForeground : Commons.Color.foreground
+  property color background: Commons.Color.menu.background
   property string searchText: ""
   property int selectedIndex: 0
   property bool addOpen: false
@@ -129,6 +129,7 @@ Panel {
 
   Connections {
     target: backend
+    function onAppsChanged() { root.pendingRemove = null }
     function onOperationFinished(action, success) {
       if (!success) return
       if (action === "install") cancelAdd()
@@ -143,8 +144,8 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: keyCatcher
-    contentWidth: fittedContentWidth(Style.space(620))
-    contentHeight: fittedContentHeight(contentColumn.implicitHeight, Style.space(650))
+    contentWidth: fittedContentWidth(Commons.Style.space(620))
+    contentHeight: fittedContentHeight(contentColumn.implicitHeight, Commons.Style.space(650))
 
     PanelKeyCatcher {
       id: keyCatcher
@@ -176,15 +177,15 @@ Panel {
         ColumnLayout {
           id: contentColumn
           width: panelFlick.width
-          spacing: Style.space(10)
+          spacing: Commons.Style.space(10)
 
           RowLayout {
             Layout.fillWidth: true
             Text {
               text: "WEB APP MANAGER"
               color: root.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.title
+              font.family: Commons.Style.font.family
+              font.pixelSize: Commons.Style.font.title
               font.bold: true
             }
             Item { Layout.fillWidth: true }
@@ -195,17 +196,18 @@ Panel {
           Rectangle {
             Layout.fillWidth: true
             visible: backend.statusMessage !== ""
-            implicitHeight: statusText.implicitHeight + Style.space(14)
-            color: backend.statusWarning ? Qt.alpha(Color.urgent, 0.16) : Qt.alpha(Color.accent, 0.12)
-            radius: Style.cornerRadius
+            implicitHeight: statusText.implicitHeight + Commons.Style.space(14)
+            color: backend.statusWarning ? Qt.alpha(Commons.Color.urgent, 0.16) : Qt.alpha(Commons.Color.accent, 0.12)
+            radius: Commons.Style.cornerRadius
             Text {
               id: statusText
               anchors.fill: parent
-              anchors.margins: Style.space(7)
+              anchors.margins: Commons.Style.space(7)
               text: backend.statusMessage
+              textFormat: Text.PlainText
               color: root.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
+              font.family: Commons.Style.font.family
+              font.pixelSize: Commons.Style.font.caption
               wrapMode: Text.WordWrap
             }
           }
@@ -218,20 +220,20 @@ Panel {
             sourceComponent: Component {
               Rectangle {
                 width: parent ? parent.width : 0
-                implicitHeight: helpColumn.implicitHeight + Style.space(14)
+                implicitHeight: helpColumn.implicitHeight + Commons.Style.space(14)
                 color: Qt.alpha(root.foreground, 0.06)
-                radius: Style.cornerRadius
+                radius: Commons.Style.cornerRadius
                 ColumnLayout {
                   id: helpColumn
                   anchors.fill: parent
-                  anchors.margins: Style.space(7)
+                  anchors.margins: Commons.Style.space(7)
                   Repeater {
                     model: Model.keyHelp()
                     RowLayout {
                       required property var modelData
                       Layout.fillWidth: true
-                      Text { text: modelData.key; color: Color.accent; font.family: "monospace"; font.pixelSize: Style.font.caption; Layout.preferredWidth: Style.space(100) }
-                      Text { text: modelData.label; color: root.foreground; font.family: Style.font.family; font.pixelSize: Style.font.caption }
+                      Text { text: modelData.key; color: Commons.Color.accent; font.family: "monospace"; font.pixelSize: Commons.Style.font.caption; Layout.preferredWidth: Commons.Style.space(100) }
+                      Text { text: modelData.label; color: root.foreground; font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.caption }
                     }
                   }
                 }
@@ -256,20 +258,20 @@ Panel {
             Layout.fillWidth: true
             visible: root.addOpen
             color: Qt.alpha(root.foreground, 0.06)
-            radius: Style.cornerRadius
-            implicitHeight: addColumn.implicitHeight + Style.space(16)
+            radius: Commons.Style.cornerRadius
+            implicitHeight: addColumn.implicitHeight + Commons.Style.space(16)
 
             ColumnLayout {
               id: addColumn
               anchors.fill: parent
-              anchors.margins: Style.space(8)
-              spacing: Style.space(7)
+              anchors.margins: Commons.Style.space(8)
+              spacing: Commons.Style.space(7)
 
-              Text { text: "ADD WEB APP"; color: root.foreground; font.family: Style.font.family; font.pixelSize: Style.font.subtitle; font.bold: true }
+              Text { text: "ADD WEB APP"; color: root.foreground; font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.subtitle; font.bold: true }
               TextField { id: nameField; Layout.fillWidth: true; placeholderText: "Name, e.g. GitHub"; text: root.draftName; onTextChanged: root.draftName = text; activeFocusOnTab: true }
               TextField { id: urlField; Layout.fillWidth: true; placeholderText: "https://example.com"; text: root.draftUrl; onTextChanged: root.draftUrl = text; activeFocusOnTab: true }
               TextField { id: iconField; Layout.fillWidth: true; placeholderText: "Icon name or URL (optional)"; text: root.draftIcon; onTextChanged: root.draftIcon = text; activeFocusOnTab: true }
-              Text { Layout.fillWidth: true; text: "The native Omarchy installer will create the user launcher and fetch an icon when possible."; color: Qt.alpha(root.foreground, 0.68); font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+              Text { Layout.fillWidth: true; text: "The native Omarchy installer will create the user launcher and fetch an icon when possible."; color: Qt.alpha(root.foreground, 0.68); font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.caption; wrapMode: Text.WordWrap }
               RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
@@ -282,15 +284,15 @@ Panel {
           Rectangle {
             Layout.fillWidth: true
             visible: !!root.pendingRemove
-            color: Qt.alpha(Color.urgent, 0.14)
-            radius: Style.cornerRadius
-            implicitHeight: removeColumn.implicitHeight + Style.space(16)
+            color: Qt.alpha(Commons.Color.urgent, 0.14)
+            radius: Commons.Style.cornerRadius
+            implicitHeight: removeColumn.implicitHeight + Commons.Style.space(16)
             ColumnLayout {
               id: removeColumn
               anchors.fill: parent
-              anchors.margins: Style.space(8)
-              Text { Layout.fillWidth: true; text: root.pendingRemove ? "Move “" + root.pendingRemove.name + "” to the user trash?" : ""; color: root.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body; wrapMode: Text.WordWrap }
-              Text { Layout.fillWidth: true; text: "The launcher can be restored from the desktop trash. Its icon is left untouched."; color: Qt.alpha(root.foreground, 0.68); font.family: Style.font.family; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+              anchors.margins: Commons.Style.space(8)
+              Text { Layout.fillWidth: true; text: root.pendingRemove ? "Move “" + root.pendingRemove.name + "” to the user trash?" : ""; textFormat: Text.PlainText; color: root.foreground; font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.body; wrapMode: Text.WordWrap }
+              Text { Layout.fillWidth: true; text: "The launcher can be restored from the desktop trash. Its icon is left untouched."; color: Qt.alpha(root.foreground, 0.68); font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.caption; wrapMode: Text.WordWrap }
               RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
@@ -303,9 +305,9 @@ Panel {
           ListView {
             id: appList
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(Style.space(330), Math.max(Style.space(74), contentHeight))
+            Layout.preferredHeight: Math.min(Commons.Style.space(330), Math.max(Commons.Style.space(74), contentHeight))
             model: root.filteredApps
-            spacing: Style.space(6)
+            spacing: Commons.Style.space(6)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
@@ -314,7 +316,7 @@ Panel {
               required property int index
               readonly property string iconSource: {
                 var localPath = String(modelData.iconPath || "")
-                if (localPath.charAt(0) === "/") return Util.fileUrl(localPath)
+                if (localPath.charAt(0) === "/") return Commons.Util.fileUrl(localPath)
 
                 // Named icons can also come from the active system theme when
                 // Omarchy did not create a user-local copy.
@@ -324,9 +326,9 @@ Panel {
                   : ""
               }
               width: appList.width
-              height: Style.space(66)
-              radius: Style.cornerRadius
-              color: index === root.selectedIndex ? Qt.alpha(Color.accent, 0.18) : Qt.alpha(root.foreground, 0.05)
+              height: Commons.Style.space(66)
+              radius: Commons.Style.cornerRadius
+              color: index === root.selectedIndex ? Qt.alpha(Commons.Color.accent, 0.18) : Qt.alpha(root.foreground, 0.05)
 
               MouseArea {
                 anchors.fill: parent
@@ -335,22 +337,22 @@ Panel {
 
               RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Style.space(10)
-                anchors.rightMargin: Style.space(10)
-                spacing: Style.space(9)
+                anchors.leftMargin: Commons.Style.space(10)
+                anchors.rightMargin: Commons.Style.space(10)
+                spacing: Commons.Style.space(9)
 
                 Item {
-                  Layout.preferredWidth: Style.space(34)
-                  Layout.preferredHeight: Style.space(34)
+                  Layout.preferredWidth: Commons.Style.space(34)
+                  Layout.preferredHeight: Commons.Style.space(34)
                   Rectangle {
                     anchors.fill: parent
-                    radius: Style.cornerRadius
-                    color: Qt.alpha(Color.accent, 0.18)
+                    radius: Commons.Style.cornerRadius
+                    color: Qt.alpha(Commons.Color.accent, 0.18)
                   }
                   Image {
                     id: appIconImage
                     anchors.fill: parent
-                    anchors.margins: Style.space(4)
+                    anchors.margins: Commons.Style.space(4)
                     source: iconSource
                     fillMode: Image.PreserveAspectFit
                     sourceSize.width: Math.round(width * Screen.devicePixelRatio)
@@ -363,9 +365,9 @@ Panel {
                     anchors.centerIn: parent
                     visible: appIconImage.status !== Image.Ready
                     text: Model.iconText(modelData)
-                    color: Color.accent
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.body
+                    color: Commons.Color.accent
+                    font.family: Commons.Style.font.family
+                    font.pixelSize: Commons.Style.font.body
                     font.bold: true
                   }
                 }
@@ -373,15 +375,15 @@ Panel {
                 ColumnLayout {
                   Layout.fillWidth: true
                   spacing: 0
-                  Text { Layout.fillWidth: true; text: modelData.name; color: root.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: true; elide: Text.ElideRight }
-                  Text { Layout.fillWidth: true; text: modelData.url || modelData.kind; color: Qt.alpha(root.foreground, 0.66); font.family: Style.font.family; font.pixelSize: Style.font.caption; elide: Text.ElideMiddle }
+                  Text { Layout.fillWidth: true; text: modelData.name; textFormat: Text.PlainText; color: root.foreground; font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.body; font.bold: true; elide: Text.ElideRight }
+                  Text { Layout.fillWidth: true; text: modelData.url || modelData.kind; textFormat: Text.PlainText; color: Qt.alpha(root.foreground, 0.66); font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.caption; elide: Text.ElideMiddle }
                 }
 
                 Text {
                   text: Model.statusLabel(modelData)
-                  color: modelData.status === "healthy" || modelData.status === "handler" ? Color.accent : Color.urgent
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.caption
+                  color: modelData.status === "healthy" || modelData.status === "handler" ? Commons.Color.accent : Commons.Color.urgent
+                  font.family: Commons.Style.font.family
+                  font.pixelSize: Commons.Style.font.caption
                 }
               }
             }
@@ -392,8 +394,8 @@ Panel {
             visible: root.filteredApps.length === 0
             text: root.backend.apps.length === 0 ? "No Omarchy web apps found. Add one above to create a launcher." : "No web apps match this search."
             color: Qt.alpha(root.foreground, 0.68)
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
+            font.family: Commons.Style.font.family
+            font.pixelSize: Commons.Style.font.body
             wrapMode: Text.WordWrap
           }
 
@@ -401,14 +403,14 @@ Panel {
             Layout.fillWidth: true
             visible: !!root.selectedApp && !root.addOpen && !root.pendingRemove
             color: Qt.alpha(root.foreground, 0.06)
-            radius: Style.cornerRadius
-            implicitHeight: detailColumn.implicitHeight + Style.space(16)
+            radius: Commons.Style.cornerRadius
+            implicitHeight: detailColumn.implicitHeight + Commons.Style.space(16)
             ColumnLayout {
               id: detailColumn
               anchors.fill: parent
-              anchors.margins: Style.space(8)
-              Text { text: root.selectedApp ? root.selectedApp.name : ""; color: root.foreground; font.family: Style.font.family; font.pixelSize: Style.font.subtitle; font.bold: true }
-              Text { Layout.fillWidth: true; text: root.selectedApp ? (root.selectedApp.url || "Protocol handler") : ""; color: Qt.alpha(root.foreground, 0.72); font.family: Style.font.family; font.pixelSize: Style.font.caption; elide: Text.ElideMiddle }
+              anchors.margins: Commons.Style.space(8)
+              Text { text: root.selectedApp ? root.selectedApp.name : ""; textFormat: Text.PlainText; color: root.foreground; font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.subtitle; font.bold: true }
+              Text { Layout.fillWidth: true; text: root.selectedApp ? (root.selectedApp.url || "Protocol handler") : ""; textFormat: Text.PlainText; color: Qt.alpha(root.foreground, 0.72); font.family: Commons.Style.font.family; font.pixelSize: Commons.Style.font.caption; elide: Text.ElideMiddle }
               RowLayout {
                 Layout.fillWidth: true
                 Button { text: "Launch"; focusable: true; enabled: !backend.busy; onClicked: root.launch(root.selectedApp) }
@@ -424,7 +426,7 @@ Panel {
             text: "Enter launch · a add · d remove · r refresh · Esc close"
             color: Qt.alpha(root.foreground, 0.54)
             font.family: "monospace"
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Commons.Style.font.caption
           }
         }
       }
