@@ -71,16 +71,89 @@ install_app() {
     return 2
   fi
 
-  local output install_status
-  output="$(omarchy webapp install "$name" "$url" "$icon" 2>&1 | head -c 1001)"
-  install_status=$?
-  if (( install_status == 0 )); then
-    jq -cn --arg output "${output:0:1000}" '{ok:true,output:$output}'
-    return 0
-  fi
-  json_error "install-failed" "${output:0:1000}"
-  return 1
+  install_new_app "$name" "$url" "$icon"
 }
+
+# The native installer can replace its destination. Generate its output in a
+# private staging HOME, then publish only new files with atomic no-clobber links.
+install_new_app() (
+  local name="$1" url="$2" icon="$3" target="$DESKTOP_DIR/$1.desktop"
+  local stage output install_status staged_file response staged_icons icon_dir
+  local source destination icon_added=false
+
+  if [[ -e "$target" || -L "$target" ]]; then
+    json_error "launcher-exists" "A launcher with this name already exists. Choose a different name."
+    exit 2
+  fi
+  mkdir -p -- "$DESKTOP_DIR" || { json_error "install-failed" "Could not prepare the user application directory."; exit 1; }
+  stage="$(mktemp -d -- "$DATA_HOME/.webapp-manager.XXXXXX")" || {
+    json_error "install-failed" "Could not create a private installation staging directory."
+    exit 1
+  }
+  trap 'rm -rf -- "$stage"' EXIT
+  output="$(cd -- "$stage" && HOME="$stage" XDG_DATA_HOME="$stage/.local/share" omarchy webapp install "$name" "$url" "$icon" 2>&1 | head -c 1001)"
+  install_status=$?
+  if (( install_status != 0 )); then
+    json_error "install-failed" "${output:0:1000}"
+    exit 1
+  fi
+  staged_file="$stage/.local/share/applications/$name.desktop"
+  if [[ ! -f "$staged_file" || -L "$staged_file" || ! -O "$staged_file" ]]; then
+    json_error "install-failed" "The native installer did not produce a regular user launcher."
+    exit 1
+  fi
+  response="$(safe_desktop_launch "$staged_file")" || {
+    json_error "install-failed" "The native launcher did not match the supported format."
+    exit 1
+  }
+  if ! jq -e --arg url "$url" '.ok == true and .launch.kind == "webapp" and .launch.url == $url' <<<"$response" >/dev/null; then
+    json_error "install-failed" "The native launcher did not match the requested URL."
+    exit 1
+  fi
+
+  staged_icons="$stage/.local/share/icons/hicolor/256x256/apps"
+  icon_dir="$DATA_HOME/icons/hicolor/256x256/apps"
+  shopt -s nullglob
+  local -a generated_icons=("$staged_icons"/*)
+  if (( ${#generated_icons[@]} > 1 )); then
+    json_error "install-failed" "Unexpected native icon output."
+    exit 1
+  fi
+  for source in "${generated_icons[@]}"; do
+    if [[ ! -f "$source" || -L "$source" || ! -O "$source" || ! "${source##*/}" =~ ^[A-Za-z0-9._-]+\.(png|svg|webp)$ ]]; then
+      json_error "install-failed" "Unexpected native icon output."
+      exit 1
+    fi
+    mkdir -p -- "$icon_dir" || { json_error "install-failed" "Could not prepare the user icon directory."; exit 1; }
+    destination="$icon_dir/${source##*/}"
+    if [[ -e "$destination" || -L "$destination" ]]; then
+      if [[ ! -f "$destination" || -L "$destination" ]] || ! cmp -s -- "$source" "$destination"; then
+        json_error "icon-exists" "An icon with this name already exists. Choose a named icon or a different app name."
+        exit 2
+      fi
+    elif ln -T -- "$source" "$destination" 2>/dev/null; then
+      icon_added=true
+    else
+      json_error "install-failed" "Could not publish the icon without replacing an existing file."
+      exit 1
+    fi
+  done
+  if ! ln -T -- "$staged_file" "$target" 2>/dev/null; then
+    if [[ -e "$target" || -L "$target" ]]; then
+      if $icon_added; then
+        json_error "launcher-exists" "A launcher with this name already exists. It was not replaced; the newly created icon may remain."
+      else
+        json_error "launcher-exists" "A launcher with this name already exists. It was not replaced."
+      fi
+      exit 2
+    fi
+    json_error "install-failed" "Could not publish the launcher without overwriting an existing file."
+    exit 1
+  fi
+  if $icon_added; then gtk-update-icon-cache "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true; fi
+  update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
+  jq -cn --arg output "${output:0:1000}" '{ok:true,output:$output}'
+)
 
 user_desktop_file() {
   local candidate="$1"

@@ -24,6 +24,12 @@ cat > "$mock_bin/omarchy" <<'EOF'
 set -Eeuo pipefail
 [[ "$1" == "webapp" && "$2" == "install" && $# == 5 ]]
 printf '%s\0' "$3" "$4" "$5" > "$WEBAPP_TEST_INSTALL_LOG"
+mkdir -p "$HOME/.local/share/applications"
+printf '[Desktop Entry]\nName=%s\nExec=omarchy-launch-webapp "%s"\nIcon=example\n' "$3" "$4" > "$HOME/.local/share/applications/$3.desktop"
+if [[ "$5" == "generated" ]]; then
+  mkdir -p "$HOME/.local/share/icons/hicolor/256x256/apps"
+  printf 'new icon fixture\n' > "$HOME/.local/share/icons/hicolor/256x256/apps/example.png"
+fi
 printf 'installed\n'
 EOF
 
@@ -235,6 +241,29 @@ install_output="$(WEBAPP_TEST_INSTALL_LOG="$install_log" PATH="$mock_bin:$PATH" 
 printf '%s\n' "$install_output" | jq -e '.ok == true' >/dev/null || fail "120-byte UTF-8 name install"
 [[ "$(tr '\0' '\n' < "$install_log" | sed -n '1p')" == "$valid_name" ]] || fail "install argument integrity"
 [[ "$(tr '\0' '\n' < "$install_log" | sed -n '2p')" == "HTTPS://example.com" ]] || fail "case-insensitive HTTP scheme"
+installed_file="$applications/$valid_name.desktop"
+[[ -f "$installed_file" ]] || fail "native launcher published to user application directory"
+cp -- "$installed_file" "$tmp_dir/installed-before.desktop"
+cp -- "$install_log" "$tmp_dir/install-before.log"
+duplicate_exit=0
+duplicate_output="$(WEBAPP_TEST_INSTALL_LOG="$install_log" PATH="$mock_bin:$PATH" XDG_DATA_HOME="$data_home" "$helper" install --name "$valid_name" --url "https://example.com/different" --icon example)" || duplicate_exit=$?
+[[ "$duplicate_exit" -eq 2 ]] || fail "duplicate install must be refused"
+printf '%s\n' "$duplicate_output" | jq -e '.ok == false and .error.code == "launcher-exists"' >/dev/null || fail "duplicate response"
+cmp -s -- "$installed_file" "$tmp_dir/installed-before.desktop" || fail "existing launcher changed"
+cmp -s -- "$install_log" "$tmp_dir/install-before.log" || fail "native installer invoked for duplicate"
+cp -- "$data_home/icons/hicolor/256x256/apps/example.png" "$tmp_dir/icon-before"
+icon_exit=0
+icon_output="$(WEBAPP_TEST_INSTALL_LOG="$install_log" PATH="$mock_bin:$PATH" XDG_DATA_HOME="$data_home" "$helper" install --name "Icon collision" --url "https://example.com" --icon generated)" || icon_exit=$?
+[[ "$icon_exit" == 2 && ! -e "$applications/Icon collision.desktop" ]] || fail "icon collision"
+printf '%s\n' "$icon_output" | jq -e '.error.code == "icon-exists"' >/dev/null || fail "icon collision response"
+cmp -s -- "$data_home/icons/hicolor/256x256/apps/example.png" "$tmp_dir/icon-before" || fail "existing icon changed"
+cat > "$tmp_dir/quoted.desktop" <<'EOF'
+[Desktop Entry]
+Name=Quoted
+Exec=omarchy-launch-webapp "https://example.com/a%%20b"
+EOF
+quoted_output="$("$scanner" --read-launch "$tmp_dir/quoted.desktop")"
+printf '%s\n' "$quoted_output" | jq -e '.ok == true and .launch.url == "https://example.com/a%20b"' >/dev/null || fail "native quoted URL round-trip"
 
 oversized_name="$(printf 'é%.0s' {1..61})"
 set +e
